@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Room</title>
+    <link href="{{ url_for('static', filename='style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Welcome to Chat Room</h1>
+            <p>Logged in as: {{ session.username }}</p>
+            <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+        </header>
+        
+        <div class="chat-container">
+            <div class="messages" id="messages">
+                {% for message in messages %}
+                    <div class="message">
+                        <span class="username">{{ message.user.username }}</span>
+                        <span class="timestamp">{{ message.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+                        <div class="content">{{ message.content }}</div>
+                    </div>
+                {% endfor %}
+            </div>
+            
+            <form id="message-form">
+                <input type="text" id="message-input" placeholder="Type your message..." autocomplete="off">
+                <button type="submit">Send</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // 更新聊天消息
+        function updateMessages() {
+            fetch('/get_messages')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        const messagesContainer = document.getElementById('messages');
+                        messagesContainer.innerHTML = '';
+                        
+                        data.messages.forEach(message => {
+                            const messageElement = document.createElement('div');
+                            messageElement.className = 'message';
+                            
+                            messageElement.innerHTML = `
+                                <span class="username">${message.username}</span>
+                                <span class="timestamp">${message.timestamp}</span>
+                                <div class="content">${message.content}</div>
+                            `;
+                            
+                            messagesContainer.appendChild(messageElement);
+                            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                        });
+                    }
+                });
+        }
+        
+        // 发送消息
+        document.getElementById('message-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const content = document.getElementById('message-input').value;
+            if (content.trim() === '') return;
+            
+            fetch('/send_message', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: `content=${encodeURIComponent(content)}`
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    document.getElementById('message-input').value = '';
+                    updateMessages();
+                } else {
+                    alert(data.error);
+                }
+            })
+            .catch(error => console.error('Error:', error));
+        });
+        
+        // 定期更新消息
+        setInterval(updateMessages, 2000);
+        
+        // 初始化时更新消息
+        updateMessages();
+    </script>
+</body>
+</html>
